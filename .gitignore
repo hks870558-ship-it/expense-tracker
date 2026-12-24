@@ -1,4 +1,7 @@
- venv/
+venv/
 __pycache__/
-*.db
+*.py[cod]
+*.sqlite3
 .env
+.pytest_cache/
+.vscode/
