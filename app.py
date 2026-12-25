@@ -33,7 +33,7 @@ def login_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
         if "user_id" not in session:
-            return jsonify({"eror": "Authentication required"}), 401
+            return jsonify({"error": "Authentication required"}), 401
         return fn(*args, **kwargs)
     return wrapper
 
@@ -42,3 +42,50 @@ def login_required(fn):
 def index():
     return render_template("index.html")
 
+#---------------------------AUTH ROUTES -----------------------------------
+
+@app.route("/api/register", methods=["POST"])
+def register():
+    data = request.get_json() or {}
+    username = data.get("username", "").strip()
+    email = data.get("email", "").strip().lower()
+    password = data.get("password", "")
+
+    if not username or not email or len(password) < 6 :
+        return jsonify({"error": "Valid username, email and 6+ char password required"}), 400
+
+    pw_hash = generate_password_hash(password)
+
+    conn = get_db
+
+    try:
+        cur = conn.execute(
+            "INSERT INTO users (username, email, password_hash) VALUES (?, ?,?)",
+            (username, email, pw_hash)
+        )
+        conn.commit()
+        session["user_id"] = cur.lastrowid
+        session["username"] = username
+        return jsonify({"message": "Registered successfully", "username": username}), 201
+    except sqlite3.IntegrityError:
+        return jsonify({"message":"Username or email already exists"}), 409
+    
+    finally:
+        conn.close()
+
+@app.route("/api/login", methods=["POST"])
+def login():
+    data = request.get_json() or {}
+    email = data.get("email", "").strip().lower()
+    password = data.get("password", "")
+
+    conn = get_db()
+    user = conn.execute("SELECT * FROM users WHERE email = ?", (email)).fetchone()
+    conn.close()
+
+    if not user or not check_password_hash(user["password_hash"], password):
+        return jsonify({"error": "Invalid email or password"}), 401
+
+    session["user_id"] = user["id"]
+    session["username"] = user["username"]
+    return jsonify({"message": "Login successful", "username": user["username"]})
