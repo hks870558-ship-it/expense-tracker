@@ -56,7 +56,7 @@ def register():
 
     pw_hash = generate_password_hash(password)
 
-    conn = get_db
+    conn = get_db()
 
     try:
         cur = conn.execute(
@@ -80,7 +80,7 @@ def login():
     password = data.get("password", "")
 
     conn = get_db()
-    user = conn.execute("SELECT * FROM users WHERE email = ?", (email)).fetchone()
+    user = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
     conn.close()
 
     if not user or not check_password_hash(user["password_hash"], password):
@@ -89,3 +89,4 @@ def login():
     session["user_id"] = user["id"]
     session["username"] = user["username"]
     return jsonify({"message": "Login successful", "username": user["username"]})
+
