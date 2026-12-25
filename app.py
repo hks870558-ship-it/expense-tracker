@@ -90,3 +90,33 @@ def login():
     session["username"] = user["username"]
     return jsonify({"message": "Login successful", "username": user["username"]})
 
+@app.route("/api/expenses", methods=["GET", "POST"])
+@login_required
+def manage_expenses():
+    conn = get_db()
+    if request.method == "POST":
+        data = request.get_json() or {}
+        title = data.get("title", "").strip()
+        amount = float(data.get("amount" , 0))
+        category = data.get("category", "General").strip()
+        expense_date = data.get("exepense_date", "")
+        is_recurring = 1 if data.get("is_recurring") else 0
+
+        if not title or amount <= 0 or not expense_date:
+            conn.close()
+            return jsonify({"error": "Title, positivr amount, and data required"}), 400
+        conn.execute(
+            "INSERT INTO expenses (user_id, title,amount,category, expense_data, is recurring)"
+        )
+
+        conn.commit()
+        conn.close()
+        return jsonify({"message": "expense added"}), 201
+
+    rows = conn.execute(
+        "SELECT * From expenses WHERE user_id = ? ORDER BY expense_date DESC",
+        (session["user_id"],)
+
+    ).fetchall()
+    conn.close()
+    return jsonify([dict(r) for r in rows]), 200
