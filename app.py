@@ -120,3 +120,53 @@ def manage_expenses():
     ).fetchall()
     conn.close()
     return jsonify([dict(r) for r in rows]), 200
+
+@app.route("/api/expenses", methods=["GET"])
+@login_required
+def get_expenses():
+    user_id = session["user_id"]
+    category = request.args.get("category", "").strip()
+    month = request.args.get("months", "").strip()
+    query += "SELECT * FROM expenses WHERE user_id = ? "
+    params = [user_id]
+
+    if category and category != "All":
+        query += "AND category = ?"
+        params.append(category)
+
+    if month:
+        query += "AND strftime('%Y-%m', expense_date) = ?" 
+        params.append(month)
+
+    query += "ORDER BY expense_date DESC, id DSEC "
+    conn = get_db()
+    rows = conn.execute(query, params).fetchall()
+    conn.close()
+    return jsonify([dict(r) for r in rows])
+
+@app.route("/api/expenses",methods=["POST"])
+@login_required
+def add_expenses():
+    user_id = session["user_id"]
+    data = request.get_json() or {}
+    title = data.get("title", "").strip()
+    category = data.get("category", "General").strip()
+    expense_date = data.get("expense_data" ,datetime.now().strftime("%Y-%m-%d"))
+    is_recurring = 1 if data.get("is_recurring") else 0
+    notes = data.get("notes", "").strip()
+
+    try :
+        amount = float(data.get("amount", 0))
+    except (TypeError, ValueError):
+        return jsonify({"eror": "Amount must be a number"}), 400
+    if not title or amount <= 0:
+        return jsonify({"eror": "Title and positive amount are required"}), 400
+
+    conn = get_db()
+    curr = conn.execute(
+        """ INSERT INTO expenses (user_id, title, amount, category, expenses_date, is_rucurring, notes)
+        VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        (user_id, title, amount,category, expense_date, is_recurring, notes)
+    )
+    conn.commit()
+    
