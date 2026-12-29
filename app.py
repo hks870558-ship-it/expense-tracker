@@ -90,44 +90,15 @@ def login():
     session["username"] = user["username"]
     return jsonify({"message": "Login successful", "username": user["username"]})
 
-@app.route("/api/expenses", methods=["GET", "POST"])
-@login_required
-def manage_expenses():
-    conn = get_db()
-    if request.method == "POST":
-        data = request.get_json() or {}
-        title = data.get("title", "").strip()
-        amount = float(data.get("amount" , 0))
-        category = data.get("category", "General").strip()
-        expense_date = data.get("exepense_date", "")
-        is_recurring = 1 if data.get("is_recurring") else 0
 
-        if not title or amount <= 0 or not expense_date:
-            conn.close()
-            return jsonify({"error": "Title, positivr amount, and data required"}), 400
-        conn.execute(
-            "INSERT INTO expenses (user_id, title,amount,category, expense_data, is recurring)"
-        )
-
-        conn.commit()
-        conn.close()
-        return jsonify({"message": "expense added"}), 201
-
-    rows = conn.execute(
-        "SELECT * From expenses WHERE user_id = ? ORDER BY expense_date DESC",
-        (session["user_id"],)
-
-    ).fetchall()
-    conn.close()
-    return jsonify([dict(r) for r in rows]), 200
 
 @app.route("/api/expenses", methods=["GET"])
 @login_required
 def get_expenses():
     user_id = session["user_id"]
     category = request.args.get("category", "").strip()
-    month = request.args.get("months", "").strip()
-    query += "SELECT * FROM expenses WHERE user_id = ? "
+    month = request.args.get("month", "").strip()
+    query = "SELECT * FROM expenses WHERE user_id = ? "
     params = [user_id]
 
     if category and category != "All":
@@ -138,7 +109,7 @@ def get_expenses():
         query += "AND strftime('%Y-%m', expense_date) = ?" 
         params.append(month)
 
-    query += "ORDER BY expense_date DESC, id DSEC "
+    query += "ORDER BY expense_date DESC, id DESC "
     conn = get_db()
     rows = conn.execute(query, params).fetchall()
     conn.close()
@@ -151,7 +122,7 @@ def add_expenses():
     data = request.get_json() or {}
     title = data.get("title", "").strip()
     category = data.get("category", "General").strip()
-    expense_date = data.get("expense_data" ,datetime.now().strftime("%Y-%m-%d"))
+    expense_date = data.get("expense_date" ,datetime.now().strftime("%Y-%m-%d"))
     is_recurring = 1 if data.get("is_recurring") else 0
     notes = data.get("notes", "").strip()
 
@@ -164,9 +135,12 @@ def add_expenses():
 
     conn = get_db()
     curr = conn.execute(
-        """ INSERT INTO expenses (user_id, title, amount, category, expenses_date, is_rucurring, notes)
+        """ INSERT INTO expenses (user_id, title, amount, category, expense_date, is_recurring, notes)
         VALUES (?, ?, ?, ?, ?, ?, ?)""",
         (user_id, title, amount,category, expense_date, is_recurring, notes)
     )
     conn.commit()
-    
+    new_id = curr.lastrowid
+    conn.close()
+    return jsonify({"message" : "Expense added" , "id" : new_id}) , 201
+

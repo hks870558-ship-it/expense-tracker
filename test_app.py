@@ -23,3 +23,24 @@ def test_register_and_login(client):
     })
 
     assert login_res.status_code == 200
+
+def test_get_and_add_expenses(client):
+    client.post("/api/login", json={
+        "email":"harsh@example.com",
+        "password": "password123"
+    })
+
+    post_res = client.post("/api/expenses", json={
+        "title": "Morning Tea",
+        "amount" : 50,
+        "category":"Food",
+        "expense_date": "2026-12-27"
+
+    })
+
+    assert post_res.status_code == 201, post_res.get_json()
+
+    assert post_res.status_code == 201
+    get_res = client.get("/api/expenses?category=Food&month=2026-12")
+    assert get_res.status_code == 200
+    assert len(get_res.get_json()) >= 1
