@@ -44,3 +44,18 @@ def test_get_and_add_expenses(client):
     get_res = client.get("/api/expenses?category=Food&month=2026-12")
     assert get_res.status_code == 200
     assert len(get_res.get_json()) >= 1
+
+def test_budget_and_summary_alert(client):
+    client.post("/api/login", json={
+        "email":"harsh@example.com",
+        "password":"password123"
+    })
+    b_res = client.post("/api/budgets", json={
+        "category" : "Food",
+        "monthly_limit" : 100
+    })
+
+    assert b_res.status_code == 200
+    s_res = client.get("/api/summary")
+    data = s_res.get_json()
+    assert any(item["category"] == "Food" and item["alert"] is True for item in data)

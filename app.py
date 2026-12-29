@@ -144,3 +144,56 @@ def add_expenses():
     conn.close()
     return jsonify({"message" : "Expense added" , "id" : new_id}) , 201
 
+@app.route("/api/budgets", methods=["POST"])
+@login_required
+def set_budget():
+    data = request.get_json() or {}
+    category = data.get("category", "").strip()
+    try:
+        monthly_limit = float(data.get("monthly_limit", 0))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Limit must be a number"}), 400
+
+    if not category or monthly_limit <= 0:
+        return jsonify({"error": "category and positive limit required"}) , 400
+
+    conn = get_db()
+    conn.execute(
+        """INSERT INTO budgets (user_id, category, monthly_limit)
+        VALUES(?,?,?)
+        ON CONFLICT(user_id, category) DO UPDATE SET monthly_limit = excluded.monthly_limit""",
+        (session["user_id"], category, monthly_limit)
+    )
+
+    conn.commit()
+    conn.close()
+    return jsonify({"message": "Budget saved"}), 200
+
+@app.route("/api/summary", methods=["GET"])
+@login_required
+def get_summary():
+    conn = get_db()
+    rows = conn.execute(
+        """SELECT e.category, SUM(e.amount) AS total_spent, b.monthly_limit
+        FROM expenses e
+        LEFT JOIN budgets b ON e.user_id = b.user_id AND e.category = b.category
+        WHERE e.user_id = ?
+        GROUP BY e.category""",
+        (session["user_id"],)
+
+    ).fetchall()
+    conn.close()
+
+    summary = []
+    for r in rows:
+        spent = r["total_spent"] or 0
+        limit = r["monthly_limit"]
+        alert = bool(limit and spent >= 0.8*limit)
+        summary.append({
+            "category" : r["category"],
+            "total_spent":spent,
+            "monthly_limit":limit,
+            "alert": alert
+        })
+    return jsonify(summary), 200
+
